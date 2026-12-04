@@ -71,10 +71,7 @@ A soft pad never exists in isolation. Changing its stiffness can change deformat
 
 Contact morphology therefore has to be studied as part of the closed-loop robot. The same compliant interface can behave differently on a highly geared, stiff actuator and a backdrivable one. A morphology evaluated under position control may behave differently under torque or impedance control. A feature that looks insignificant in a static test can matter once the system moves and the controller closes the loop.
 
-CMD sits between mechanics, hardware design, sensing, and control, and asks two questions:
-
-1. How does physical morphology shape the interaction seen by the complete robot system?
-2. How should morphology be designed for the controller, model, sensing, and hardware it will work with?
+CMD sits between mechanics, hardware design, sensing, and control. Its first question is how physical morphology shapes the interaction seen by the complete robot system.
 
 ## Same shape, same motion, different interaction
 
@@ -128,11 +125,11 @@ The demo's contact-region area sums the projected fully active triangles. The ta
 
 ## The actuator is not the contact
 
-The demo above leaves out the actuator. Adding one shows a second point: a precise actuator does not necessarily produce precise contact.
+The demo above leaves out the actuator. Adding one shows a second point: what the actuator senses and commands is not the same as what happens at the contact.
 
 Consider a quasi-direct-drive (QDD) robotic finger. Its low reflected inertia and high backdrivability make it attractive for force-sensitive interaction. But the actuator does not act on the object directly. Between the motor and the object lies a deformable contact interface whose response depends on geometry, material properties, loading history, and contact state.
 
-Increasing encoder resolution from 12 to 19 bits reduces the nominal angular quantization interval by a factor of 128. That does not imply a corresponding improvement in contact-force precision. Similarly, increasing the control rate does not remove mechanical resonance, contact hysteresis, or the discontinuities of making and breaking contact.
+Increasing encoder resolution from 12 to 19 bits reduces the nominal angular quantization interval by a factor of 128. Whether contact force becomes correspondingly more precise depends on what else limits it. At a 40 mm lever, a 12-bit output encoder quantizes fingertip position to about 60 µm, roughly 0.2 N on a 3 kN/m pad, which is worth resolving. Once quantization falls below pad hysteresis, uncertainty in contact location, and friction, additional bits change the force estimate little. Likewise, a faster control rate does not by itself remove contact hysteresis or the discontinuities of making and breaking contact.
 
 The distinction matters most during contact transitions. Force starts to rise at first touch, before the next controller sample, and a torque loop with finite bandwidth needs more time before it can act. Until then, the force rise is set by passive mechanics: the reflected inertia behind the fingertip and the stiffness and damping of the pad. How much of the transient passes before feedback can act depends on those same mechanics.
 
@@ -140,27 +137,21 @@ The explorer below makes this concrete with a deliberately small 1-DoF model. Ge
 
 <CmdContactDynamicsDemo client:visible />
 
-In the initial-contact view, the same 120 mm/s collision with a 20 kN/m, 24 N·s/m pad peaks at about 7.9 N roughly 4 ms after first touch at 3:1, two update instants at 500 Hz. At 40:1 the larger reflected inertia stretches the transient to about 34 ms but raises the peak to about 52 N. A softer pad lowers both peaks. Neither the update marks nor the torque loop change these curves: they show how much time a controller would have, not what it would do with it.
+In the initial-contact view, take a 120 mm/s collision with a 20 kN/m, 24 N·s/m pad. At 3:1 the force peaks at 7.9 N, 4.4 ms after first touch, after two update instants at 500 Hz. At 40:1 the larger reflected inertia stretches the transient to 34 ms but raises the peak to 52 N. A softer pad lowers the peak at either ratio. The model holds motor torque at zero during this transient, so the update marks show how much time a controller would have, not what it would do with it.
 
-In the maintained-contact view, raising the torque-loop bandwidth widens the band the actuator can drive but leaves the contact resonance where it is. That resonance belongs to the reflected inertia and the pad.
-
-This does not mean that high-bandwidth actuation or precise sensing is unnecessary. It means that their benefits depend on the mechanics of the interaction they are intended to control.
+In the maintained-contact view, the command passes through the torque loop and the contact path in series, with no contact-force feedback. Raising the torque-loop bandwidth widens the band the actuator can drive, but the contact resonance stays where the reflected inertia and the pad put it. A force or impedance controller can reshape that resonance within its bandwidth; this open-loop model does not show by how much. What high-bandwidth actuation and precise sensing buy depends on the mechanics of the interaction they act through.
 
 ## Matching contact mechanics to the robot
 
-This suggests a different design strategy:
+This suggests a different design strategy: keep the robot fixed and redesign the contact. Given an existing robot, we can treat its actuator dynamics, transmission, sensing resolution, and control bandwidth as constraints. Rather than improving every component independently, we can ask whether a different contact interface would make better use of the capabilities already available.
 
-**Keep the robot fixed. Redesign the contact.**
-
-Given an existing robot, we can treat its actuator dynamics, transmission, sensing resolution, and control bandwidth as constraints. Rather than improving every component independently, we can ask whether a different contact interface would make better use of the capabilities already available.
-
-A compliant interface may moderate force buildup during contact formation. Internal supports may preserve load transmission after deformation, as the Hybrid insert does above. Material distribution and geometry may change the frequency response, damping, and sensitivity to contact location.
+A compliant interface may moderate force buildup during contact formation. Internal supports change the load path: in the simulation above, the Hybrid insert carries the largest normal load at the same indentation. Material distribution and geometry may change the frequency response, damping, and sensitivity to contact location.
 
 These effects involve trade-offs. Greater compliance can reduce impact forces but limit force bandwidth or available travel. Damping can suppress oscillations but introduces velocity-dependent forces. An interface that performs well in one contact configuration may behave differently under another preload or loading direction.
 
-The objective is therefore not to maximize compliance, stiffness, bandwidth, or precision in isolation. It is to understand **which contact mechanics are appropriate for a given robot, controller, and interaction requirement.**
+The objective is therefore to understand which contact mechanics suit a given robot, controller, and interaction requirement, rather than to maximize compliance, stiffness, bandwidth, or precision in isolation.
 
-A useful result need not be a globally optimal fingertip. It may instead be a design guideline identifying when actuator precision matters, when controller bandwidth is limiting, and when changing the contact interface is the more effective intervention.
+A useful result may be a design guideline rather than an optimal fingertip: one that identifies when actuator precision matters, when controller bandwidth is limiting, and when changing the contact interface does more.
 
 ## Designing contact for simulation
 
@@ -178,11 +169,11 @@ This is not guaranteed. A soft fingertip may reduce impact sensitivity while int
 
 One way to investigate this is to keep the actuator, controller, and simulation model class fixed while comparing contact interfaces. The comparison should include maintained-contact frequency responses, contact transitions, and prediction errors under conditions not used for model calibration.
 
-The question is not only whether one fingertip produces smaller forces or smoother motion. It is whether the same computational model can predict its behavior more reliably without sacrificing the interaction the robot needs.
+Smaller forces or smoother motion are not enough. The measure is whether the same computational model predicts one fingertip more reliably than another while the robot keeps the interaction it needs.
 
 ## Making the downstream problem simpler
 
-These examples point toward a broader question: **how much complexity can we remove from the rest of the robot by designing its contact mechanics?**
+These examples point toward a broader question: how much complexity can we remove from the rest of the robot by designing its contact mechanics?
 
 A robot's mechanical design affects more than the forces it can produce. It also determines what its sensors must resolve, what its controller must stabilize, what its simulator must approximate, and what its learning algorithm must accommodate.
 
@@ -190,8 +181,8 @@ A robot's mechanical design affects more than the forces it can produce. It also
 | --- | --- |
 | Control | Required bandwidth, gain sensitivity, sensing precision |
 | Simulation | Model complexity, prediction error, reality gap |
-| Learning | Policy robustness, sample efficiency, transfer |
-| Hardware | Actuator capability, transmission design, system cost |
+| Learning | Training samples, sensitivity to model mismatch, failures outside the training distribution |
+| Hardware | Required actuator capability, transmission complexity, system cost |
 
 These are directions to test, not results. The burden on each system depends on which contact states matter for the task. If similar sensor readings correspond to states requiring different actions, estimation needs additional measurements or history. If the response depends on prior loading, a model or policy may need to track that history. Contact complexity alone does not determine control cost.
 
@@ -203,9 +194,9 @@ For learned manipulation policies, the question is whether shaping contact respo
 
 One test would use a task requiring repeated support changes: make, shift, release, and re-grasp. The question is whether morphology makes those transitions more reliable while preserving the contact repertoire the task needs, and whether that reliability reduces the required training.
 
-Policy outcomes need not be the only way to evaluate contact design. Contact-level measurements can reveal which physical mechanisms create modeling or control difficulties, and where changing morphology provides a meaningful advantage.
+Contact-level measurements offer a more direct evaluation than policy outcomes. They can reveal which physical mechanisms create modeling or control difficulties, and where changing morphology helps.
 
-The goal is not to replace good sensing, control, or learning with passive mechanics. It is to determine how these capabilities should be distributed between the robot's physical design and its computational systems.
+Passive mechanics will not replace good sensing, control, or learning. The goal is to determine how the work should be divided between the robot's physical design and its computational systems.
 
 Alongside the control question,
 
