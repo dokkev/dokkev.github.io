@@ -2299,6 +2299,10 @@ h3 {
 @media (max-width: 700px) {
   .cmd-three-structures .cmd-contact-patch { max-width: 360px; margin: 0 auto; }
 }
+.cmd-dyn-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 6px; font-size: 12px; color: var(--muted); }
+.cmd-dyn-legend i { display: inline-block; width: 20px; height: 0; margin-right: 6px; vertical-align: middle; }
+.cmd-dyn-demo .can-readout { margin-top: 10px; }
+.cmd-dyn-demo .can-readout strong { font-size: 19px; }
 
 /* Korean pages: Newsreader and DM Sans have no Hangul, so headings fell back
    to a system serif that clashed with the sans body. Use Pretendard (matched
